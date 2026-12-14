@@ -11,6 +11,8 @@ function App() {
     const [history, setHistory] = useState([]);
     const [showHistory, setShowHistory] = useState(false);
 
+    const API_URL = "https://bulkmail-backend-ojaa.onrender.com";
+
     function handlemsg(evt) {
         setmsg(evt.target.value);
     }
@@ -26,11 +28,8 @@ function App() {
         reader.onload = function(event) {
 
             const data = event.target.result;
-
             const workbook = XLSX.read(data, { type: "array" });
-
             const sheetName = workbook.SheetNames[0];
-
             const workSheet = workbook.Sheets[sheetName];
 
             const emailList = XLSX.utils.sheet_to_json(
@@ -50,7 +49,7 @@ function App() {
 
     function getHistory() {
 
-        axios.get("http://localhost:5000/history")
+        axios.get(API_URL + "/history")
         .then(function(response) {
             setHistory(response.data);
         })
@@ -62,9 +61,14 @@ function App() {
 
     function send() {
 
+        if (!msg.trim() || emailList.length === 0) {
+            alert("Please enter a message and upload an Excel file.");
+            return;
+        }
+
         setstatus(true);
 
-        axios.post("http://localhost:5000/sendmail", {
+        axios.post(API_URL + "/sendmail", {
             msg: msg,
             emailList: emailList
         })
@@ -139,16 +143,17 @@ function App() {
                 <button
                     onClick={send}
                     disabled={status}
-                    className="bg-blue-950 px-2 py-2 text-white font-medium w-fit rounded-md mt-3"
+                    className="bg-blue-950 px-2 py-2 text-white font-medium w-fit rounded-md mt-3 cursor-pointer disabled:opacity-50"
                 >
                     {status ? "sending..." : "send"}
                 </button>
 
                 <button
                     onClick={() => {
-                        setShowHistory(!showHistory);
-
-                        if (!showHistory) {
+                        if (showHistory) {
+                            setShowHistory(false);
+                        } else {
+                            setShowHistory(true);
                             getHistory();
                         }
                     }}
@@ -162,7 +167,7 @@ function App() {
 
                         <div className="bg-white p-5 mt-5 w-full">
 
-                            <h1 className="text-2xl font-bold text-blue-950 mb-4 pointer">
+                            <h1 className="text-2xl font-bold text-blue-950 mb-4">
                                 Email Sending History
                             </h1>
 
@@ -181,18 +186,10 @@ function App() {
                                             >
 
                                                 <p>Subject: {item.subject}</p>
-
                                                 <p>Message: {item.message}</p>
-
-                                                <p>
-                                                    Total Recipients: {item.recipients.length}
-                                                </p>
-
+                                                <p>Total Recipients: {item.recipients.length}</p>
                                                 <p>Status: {item.status}</p>
-
-                                                <p>
-                                                    Date: {new Date(item.sentAt).toLocaleString()}
-                                                </p>
+                                                <p>Date: {new Date(item.sentAt).toLocaleString()}</p>
 
                                             </div>
 
@@ -211,7 +208,6 @@ function App() {
             </div>
 
             <div className="bg-blue-300 text-white text-center p-8"></div>
-
             <div className="bg-blue-200 text-white text-center p-8"></div>
 
         </div>
