@@ -13,9 +13,10 @@ app.use(cors());
 mongoose.connect(process.env.MONGODB_URI)
 .then(function () {
     console.log("Connected to DB");
-    app.listen(5000, function () {
-        console.log("Server started...");
-    });
+
+app.listen(process.env.PORT || 5000, function () {
+    console.log("Server started...");
+});
 })
 .catch(function (error) {
     console.log("Not connected to DB:", error);
