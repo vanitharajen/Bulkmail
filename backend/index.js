@@ -1,7 +1,7 @@
 require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
-const nodemailer = require("nodemailer");
+//const nodemailer = require("nodemailer");
 const mongoose = require("mongoose");
 
 const app = express();
@@ -23,7 +23,7 @@ app.listen(process.env.PORT || 5000, function () {
 });
 
 // Credential collection
-const credential = mongoose.model("credential", {}, "Bulkmail");
+//const credential = mongoose.model("credential", {}, "Bulkmail");
 
 // Email history collection
 const EmailHistory = mongoose.model("EmailHistory", {
@@ -38,6 +38,8 @@ const EmailHistory = mongoose.model("EmailHistory", {
 });
 
 // Send mail API
+
+// Send mail API using Brevo
 app.post("/sendmail", async function (req, res) {
 
     const msg = req.body.msg;
@@ -46,31 +48,38 @@ app.post("/sendmail", async function (req, res) {
 
     try {
 
-        // Get Gmail credentials from MongoDB
-        const data = await credential.find();
-
-        if (data.length === 0) {
+        if (!msg || !emailList || emailList.length === 0) {
             return res.status(400).send(false);
         }
 
-        // Create transporter
-        const transporter = nodemailer.createTransport({
-            service: "gmail",
-            auth: {
-                user: data[0].toJSON().user,
-                pass: data[0].toJSON().pass
-            }
-        });
-
-        // Send emails one by one
+        // Send emails one by one using Brevo API
         for (let i = 0; i < emailList.length; i++) {
 
-            await transporter.sendMail({
-                from: data[0].toJSON().user,
-                to: emailList[i],
-                subject: subject,
-                text: msg
+            const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+                method: "POST",
+                headers: {
+                    "accept": "application/json",
+                    "api-key": process.env.BREVO_API_KEY,
+                    "content-type": "application/json"
+                },
+                body: JSON.stringify({
+                    sender: {
+                        name: "BulkMail",
+                        email: process.env.BREVO_SENDER_EMAIL
+                    },
+                    to: [
+                        { email: emailList[i] }
+                    ],
+                    subject: subject,
+                    textContent: msg
+                })
             });
+
+            if (!response.ok) {
+                const errorData = await response.text();
+                console.log("Brevo API error:", response.status, errorData);
+                throw new Error("Brevo email sending failed");
+            }
 
             console.log("Email sent to: " + emailList[i]);
         }
@@ -90,16 +99,13 @@ app.post("/sendmail", async function (req, res) {
 
         console.log("Email sending error:", error);
 
-        // Save failed history
         try {
-
             await EmailHistory.create({
                 subject: subject,
                 message: msg,
                 recipients: emailList || [],
                 status: "Failed"
             });
-
         }
         catch (historyError) {
             console.log("History saving failed:", historyError);
@@ -107,8 +113,8 @@ app.post("/sendmail", async function (req, res) {
 
         res.status(500).send(false);
     }
-
 });
+
 app.get("/history", function(req, res) {
     EmailHistory.find()
     .sort({ sentAt: -1 })
